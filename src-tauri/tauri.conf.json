@@ -1,0 +1,59 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "HEX Color Picker",
+  "version": "0.1.0",
+  "identifier": "io.github.hex-color-picker.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "HEX Color Picker",
+        "url": "index.html",
+        "width": 400,
+        "height": 680,
+        "minWidth": 360,
+        "minHeight": 520,
+        "visible": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; connect-src 'self' ipc: http://ipc.localhost shot: http://shot.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "publisher": "HEX Color Picker",
+    "homepage": "https://hex-color-picker.github.io",
+    "category": "DeveloperTool",
+    "shortDescription": "Pick any color on your screen",
+    "longDescription": "Free, open-source eyedropper for Windows. Press a hotkey, zoom in with the magnifier and copy the color as HEX, RGB, HSL, HSV or OKLCH. Unlimited history, favorites, harmonies and WCAG contrast.",
+    "copyright": "MIT License",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

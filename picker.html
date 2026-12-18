@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pick a color</title>
+    <link rel="stylesheet" href="/src/styles/picker.css" />
+  </head>
+  <body>
+    <canvas id="screen"></canvas>
+    <div id="lens" hidden>
+      <canvas id="zoom" width="176" height="176"></canvas>
+      <div class="chip"><span id="chip-swatch"></span><span id="chip-hex">#000000</span></div>
+    </div>
+    <p id="hint">Click to pick · Esc to cancel · Arrows to nudge · Scroll to zoom</p>
+    <script type="module" src="/src/picker.ts"></script>
+  </body>
+</html>

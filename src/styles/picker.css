@@ -1,0 +1,74 @@
+@import '@fontsource-variable/jetbrains-mono/index.css';
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  cursor: crosshair;
+  user-select: none;
+}
+
+#screen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  image-rendering: pixelated;
+}
+
+#lens {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+#lens[hidden] { display: none; }
+
+#zoom {
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.35);
+  image-rendering: pixelated;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 999px;
+  background: #15161a;
+  color: #fff;
+  font: 600 13px/1 'JetBrains Mono Variable', ui-monospace, monospace;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+#chip-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+#hint {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(21, 22, 26, 0.82);
+  color: #fff;
+  font: 500 13px/1.2 system-ui, sans-serif;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+}
+body.active #hint { opacity: 1; }
