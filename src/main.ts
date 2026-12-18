@@ -4,6 +4,7 @@ import { register, unregister } from '@tauri-apps/plugin-global-shortcut';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { getVersion } from '@tauri-apps/api/app';
 import {
   contrast, formats, harmonies, hexToRgb, inkFor, normalizeHex, scale,
 } from './lib/color';
@@ -356,4 +357,5 @@ document.addEventListener('keydown', (e) => {
 
 showHotkey();
 render();
+getVersion().then((v) => ($('version').textContent = `Version ${v}`)).catch(() => {});
 await applyHotkey(store.settings.hotkey);

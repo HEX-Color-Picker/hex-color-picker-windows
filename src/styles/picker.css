@@ -5,7 +5,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: #000;
-  cursor: crosshair;
+  cursor: none; /* the lens is the cursor */
   user-select: none;
 }
 
@@ -18,18 +18,18 @@ html, body {
 }
 
 #lens {
+  /* The zoom circle is centred on the cursor; the chip hangs below it. */
   position: fixed;
   left: 0;
   top: 0;
   pointer-events: none;
   will-change: transform;
-  display: grid;
-  justify-items: center;
-  gap: 8px;
+  width: 176px;
 }
 #lens[hidden] { display: none; }
 
 #zoom {
+  display: block;
   width: 176px;
   height: 176px;
   border-radius: 50%;
@@ -38,6 +38,11 @@ html, body {
 }
 
 .chip {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -58,8 +63,8 @@ html, body {
 #hint {
   position: fixed;
   left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
+  top: calc(100% - 24px);
+  transform: translate(-50%, -100%);
   margin: 0;
   padding: 8px 14px;
   border-radius: 999px;

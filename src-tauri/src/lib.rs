@@ -93,6 +93,9 @@ async fn start_pick(app: AppHandle) -> Result<(), String> {
         // Physical units so mixed-DPI setups line up with the screenshot.
         let _ = win.set_position(PhysicalPosition::new(x, y));
         let _ = win.set_size(PhysicalSize::new(w, h));
+        // Borderless full screen on the monitor the window now sits on: Windows
+        // sizes it exactly to that monitor, whatever its scaling.
+        let _ = win.set_fullscreen(true);
         // The page shows the window once the screenshot has loaded.
     }
     Ok(())

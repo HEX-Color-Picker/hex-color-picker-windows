@@ -1,7 +1,8 @@
 // Full-screen eyedropper overlay. One of these windows covers each monitor and
 // shows that monitor's screenshot; we read pixels from the screenshot itself.
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { cursorPosition, getCurrentWindow, PhysicalPosition, PhysicalSize } from '@tauri-apps/api/window';
+import { cursorPosition, getCurrentWindow, PhysicalPosition } from '@tauri-apps/api/window';
+import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { inkFor, rgbToHex } from './lib/color';
 
 const win = getCurrentWindow();
@@ -12,6 +13,7 @@ const lens = document.getElementById('lens') as HTMLDivElement;
 const zoom = document.getElementById('zoom') as HTMLCanvasElement;
 const chipSwatch = document.getElementById('chip-swatch') as HTMLSpanElement;
 const chipHex = document.getElementById('chip-hex') as HTMLSpanElement;
+const hint = document.getElementById('hint') as HTMLParagraphElement;
 const zctx = zoom.getContext('2d')!;
 
 const ZOOM_PX = zoom.width; // canvas size in CSS px (176)
@@ -22,6 +24,8 @@ let H = 0;
 let px = -1; // current screen pixel (physical, relative to this monitor)
 let py = -1;
 let done = false;
+let mouse: { x: number; y: number } | null = null; // last mouse position, CSS px
+let lastEvent = { x: 0, y: 0 };
 
 // Monitor rectangle on the desktop (physical px), and where that monitor's
 // top-left corner sits inside this window's client area (physical px).
@@ -73,18 +77,17 @@ function draw() {
   chipHex.textContent = hex;
   chipSwatch.style.background = hex;
 
-  // Place the lens beside the cursor, flipping near screen edges.
+  // The lens sits right on the cursor (the system cursor is hidden), so the
+  // square in its centre is exactly the pixel that will be picked.
   const dpr = devicePixelRatio;
-  const cx = (px + offX) / dpr, cy = (py + offY) / dpr;
-  const lw = lens.offsetWidth, lh = lens.offsetHeight, gap = 24;
-  let lx = cx + gap, ly = cy + gap;
-  if (lx + lw > window.innerWidth) lx = cx - gap - lw;
-  if (ly + lh > window.innerHeight) ly = cy - gap - lh;
-  lens.style.transform = `translate(${Math.round(lx)}px, ${Math.round(ly)}px)`;
+  const cx = mouse ? mouse.x : (px + 0.5 + offX) / dpr;
+  const cy = mouse ? mouse.y : (py + 0.5 + offY) / dpr;
+  lens.style.transform = `translate(${cx - ZOOM_PX / 2}px, ${cy - ZOOM_PX / 2}px)`;
   lens.hidden = false;
 }
 
-function moveTo(x: number, y: number) {
+function moveTo(x: number, y: number, from: { x: number; y: number } | null = null) {
+  mouse = from;
   px = Math.max(0, Math.min(W - 1, x));
   py = Math.max(0, Math.min(H - 1, y));
   draw();
@@ -107,6 +110,9 @@ async function layout() {
     width: `${W / dpr}px`,
     height: `${H / dpr}px`,
   });
+  // Keep the hint on the monitor even if the window overhangs it.
+  hint.style.left = `${(offX + W / 2) / dpr}px`;
+  hint.style.top = `${(offY + H) / dpr - 24}px`;
   draw();
 }
 
@@ -128,10 +134,6 @@ async function load() {
   geo = { x: g[0], y: g[1], w: W, h: H };
 
   await win.show();
-  // Re-apply position and size now that the window is on its monitor
-  // (moving between monitors with different scaling can resize it).
-  await win.setPosition(new PhysicalPosition(geo.x, geo.y));
-  await win.setSize(new PhysicalSize(geo.w, geo.h));
   await layout();
   document.body.classList.add('active');
 
@@ -151,14 +153,15 @@ window.addEventListener('resize', () => void layout());
 let exactPending = false;
 window.addEventListener('mousemove', (e) => {
   const dpr = devicePixelRatio;
-  moveTo(Math.floor(e.clientX * dpr - offX), Math.floor(e.clientY * dpr - offY));
+  lastEvent = { x: e.clientX, y: e.clientY };
+  moveTo(Math.floor(e.clientX * dpr - offX), Math.floor(e.clientY * dpr - offY), lastEvent);
   if (exactPending || !geo.w) return;
   exactPending = true;
   requestAnimationFrame(async () => {
     try {
       const cur = await cursorPosition();
       const x = Math.floor(cur.x - geo.x), y = Math.floor(cur.y - geo.y);
-      if (x >= 0 && y >= 0 && x < W && y < H) moveTo(x, y);
+      if (x >= 0 && y >= 0 && x < W && y < H) moveTo(x, y, lastEvent);
     } finally {
       exactPending = false;
     }
@@ -188,6 +191,7 @@ window.addEventListener(
 window.addEventListener('keydown', (e) => {
   e.preventDefault();
   if (e.key === 'Escape') return void finish(null);
+  if (e.key.toLowerCase() === 'd') return void copyDiagnostics();
   if ((e.key === 'Enter' || e.key === ' ') && px >= 0) return void finish(rgbToHex(colorAt(px, py)));
   const step = e.shiftKey ? 10 : 1;
   const d: Record<string, [number, number]> = {
@@ -199,6 +203,20 @@ window.addEventListener('keydown', (e) => {
   // Move the real cursor too, so the mouse and the lens stay together.
   void win.setCursorPosition(new PhysicalPosition(px + offX, py + offY));
 });
+
+// Press D while picking: copies sizes and offsets to the clipboard for bug reports.
+async function copyDiagnostics() {
+  const [inner, outer, size, cur] = await Promise.all([
+    win.innerPosition(), win.outerPosition(), win.innerSize(), cursorPosition(),
+  ]);
+  const info = {
+    monitor: geo, screenshot: { W, H }, dpr: devicePixelRatio,
+    css: { w: innerWidth, h: innerHeight }, innerPos: inner, outerPos: outer, innerSize: size,
+    offset: { x: offX, y: offY }, cursor: cur, lastMouseCss: lastEvent, picked: { px, py },
+  };
+  await writeText(JSON.stringify(info));
+  chipHex.textContent = 'Diagnostics copied';
+}
 
 load().catch((err) => {
   console.error(err);

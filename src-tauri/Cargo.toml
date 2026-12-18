@@ -1,6 +1,6 @@
 [package]
 name = "hex-color-picker"
-version = "0.1.0"
+version = "0.1.1"
 description = "HEX Color Picker for Windows: pick any color on screen"
 authors = ["HEX Color Picker"]
 license = "MIT"
