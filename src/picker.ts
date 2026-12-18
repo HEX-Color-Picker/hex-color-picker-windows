@@ -1,7 +1,7 @@
 // Full-screen eyedropper overlay. One of these windows covers each monitor and
 // shows that monitor's screenshot; we read pixels from the screenshot itself.
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-import { cursorPosition, getCurrentWindow, PhysicalPosition } from '@tauri-apps/api/window';
+import { cursorPosition, getCurrentWindow, PhysicalPosition, PhysicalSize } from '@tauri-apps/api/window';
 import { inkFor, rgbToHex } from './lib/color';
 
 const win = getCurrentWindow();
@@ -23,7 +23,14 @@ let px = -1; // current screen pixel (physical, relative to this monitor)
 let py = -1;
 let done = false;
 
-const toCss = () => W / window.innerWidth; // screenshot px per CSS px
+// Monitor rectangle on the desktop (physical px), and where that monitor's
+// top-left corner sits inside this window's client area (physical px).
+// Windows may place or scale the overlay slightly differently from what we
+// asked for, so we never assume the window matches the monitor exactly:
+// the screenshot is drawn, and the cursor is mapped, using these offsets.
+let geo = { x: 0, y: 0, w: 0, h: 0 };
+let offX = 0;
+let offY = 0;
 
 function colorAt(x: number, y: number) {
   const i = (y * W + x) * 4;
@@ -67,7 +74,8 @@ function draw() {
   chipSwatch.style.background = hex;
 
   // Place the lens beside the cursor, flipping near screen edges.
-  const cx = px / toCss(), cy = py / toCss();
+  const dpr = devicePixelRatio;
+  const cx = (px + offX) / dpr, cy = (py + offY) / dpr;
   const lw = lens.offsetWidth, lh = lens.offsetHeight, gap = 24;
   let lx = cx + gap, ly = cy + gap;
   if (lx + lw > window.innerWidth) lx = cx - gap - lw;
@@ -88,7 +96,23 @@ async function finish(hex: string | null) {
   await invoke('finish_pick', { hex });
 }
 
+async function layout() {
+  const inner = await win.innerPosition();
+  const dpr = devicePixelRatio;
+  offX = geo.x - inner.x;
+  offY = geo.y - inner.y;
+  Object.assign(screen.style, {
+    left: `${offX / dpr}px`,
+    top: `${offY / dpr}px`,
+    width: `${W / dpr}px`,
+    height: `${H / dpr}px`,
+  });
+  draw();
+}
+
 async function load() {
+  const g = await invoke<[number, number, number, number] | null>('pick_geometry', { index });
+  if (!g) throw new Error('no monitor geometry');
   // The Rust side serves the screenshot over the "shot" protocol.
   const res = await fetch(convertFileSrc(String(index), 'shot'));
   if (!res.ok) throw new Error(`screenshot ${res.status}`);
@@ -101,22 +125,44 @@ async function load() {
   ctx.drawImage(bitmap, 0, 0);
   pixels = ctx.getImageData(0, 0, W, H).data;
   bitmap.close();
+  geo = { x: g[0], y: g[1], w: W, h: H };
 
   await win.show();
+  // Re-apply position and size now that the window is on its monitor
+  // (moving between monitors with different scaling can resize it).
+  await win.setPosition(new PhysicalPosition(geo.x, geo.y));
+  await win.setSize(new PhysicalSize(geo.w, geo.h));
+  await layout();
   document.body.classList.add('active');
 
   // Start the lens where the cursor already is, if it's on this monitor.
-  const [cur, pos] = await Promise.all([cursorPosition(), win.outerPosition()]);
-  const lx = Math.round(cur.x - pos.x), ly = Math.round(cur.y - pos.y);
+  const cur = await cursorPosition();
+  const lx = Math.floor(cur.x - geo.x), ly = Math.floor(cur.y - geo.y);
   if (lx >= 0 && ly >= 0 && lx < W && ly < H) {
     await win.setFocus();
     moveTo(lx, ly);
   }
 }
 
+window.addEventListener('resize', () => void layout());
+
+// Mouse events come in CSS pixels, which are rounded at 125%/150% scaling, so
+// after a quick estimate we ask for the exact physical cursor position.
+let exactPending = false;
 window.addEventListener('mousemove', (e) => {
-  const s = toCss();
-  moveTo(Math.floor(e.clientX * s), Math.floor(e.clientY * s));
+  const dpr = devicePixelRatio;
+  moveTo(Math.floor(e.clientX * dpr - offX), Math.floor(e.clientY * dpr - offY));
+  if (exactPending || !geo.w) return;
+  exactPending = true;
+  requestAnimationFrame(async () => {
+    try {
+      const cur = await cursorPosition();
+      const x = Math.floor(cur.x - geo.x), y = Math.floor(cur.y - geo.y);
+      if (x >= 0 && y >= 0 && x < W && y < H) moveTo(x, y);
+    } finally {
+      exactPending = false;
+    }
+  });
 });
 
 window.addEventListener('mouseenter', () => void win.setFocus());
@@ -151,7 +197,7 @@ window.addEventListener('keydown', (e) => {
   if (!m || px < 0) return;
   moveTo(px + m[0], py + m[1]);
   // Move the real cursor too, so the mouse and the lens stay together.
-  void win.setCursorPosition(new PhysicalPosition(Math.round((px + 0.5) / toCss() * devicePixelRatio), Math.round((py + 0.5) / toCss() * devicePixelRatio)));
+  void win.setCursorPosition(new PhysicalPosition(px + offX, py + offY));
 });
 
 load().catch((err) => {

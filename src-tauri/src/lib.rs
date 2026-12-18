@@ -22,6 +22,10 @@ use tauri::{
 #[derive(Default)]
 struct Shots(Mutex<Vec<RgbaImage>>);
 
+/// Physical position and size of each captured monitor: (x, y, width, height).
+#[derive(Default)]
+struct Geometry(Mutex<Vec<(i32, i32, u32, u32)>>);
+
 const PICK_PREFIX: &str = "pick-";
 
 fn show_main(app: &AppHandle) {
@@ -69,6 +73,7 @@ async fn start_pick(app: AppHandle) -> Result<(), String> {
 
     let geometry: Vec<(i32, i32, u32, u32)> =
         captured.iter().map(|(x, y, img)| (*x, *y, img.width(), img.height())).collect();
+    *app.state::<Geometry>().0.lock().map_err(|e| e.to_string())? = geometry.clone();
     *app.state::<Shots>().0.lock().map_err(|e| e.to_string())? =
         captured.into_iter().map(|(_, _, img)| img).collect();
 
@@ -91,6 +96,12 @@ async fn start_pick(app: AppHandle) -> Result<(), String> {
         // The page shows the window once the screenshot has loaded.
     }
     Ok(())
+}
+
+/// Where monitor `index` is on the desktop, in physical pixels.
+#[tauri::command]
+fn pick_geometry(app: AppHandle, index: usize) -> Option<(i32, i32, u32, u32)> {
+    app.state::<Geometry>().0.lock().ok()?.get(index).copied()
 }
 
 /// Close the overlays. `hex` is the picked colour, or None when cancelled.
@@ -137,8 +148,9 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_opener::init())
         .manage(Shots::default())
+        .manage(Geometry::default())
         .register_uri_scheme_protocol("shot", |ctx, req| shot_response(ctx.app_handle(), req.uri().path()))
-        .invoke_handler(tauri::generate_handler![start_pick, finish_pick])
+        .invoke_handler(tauri::generate_handler![start_pick, finish_pick, pick_geometry])
         .setup(|app| {
             let pick = MenuItem::with_id(app, "pick", "Pick color", true, None::<&str>)?;
             let open = MenuItem::with_id(app, "open", "Open HEX Color Picker", true, None::<&str>)?;
