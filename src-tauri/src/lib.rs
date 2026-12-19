@@ -107,6 +107,22 @@ fn pick_geometry(app: AppHandle, index: usize) -> Option<(i32, i32, u32, u32)> {
     app.state::<Geometry>().0.lock().ok()?.get(index).copied()
 }
 
+/// True when running from an MSIX package (Microsoft Store install). There,
+/// start-up is managed by Windows (Settings > Apps > Startup), not the Run key.
+#[tauri::command]
+fn is_packaged() -> bool {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Foundation::{APPMODEL_ERROR_NO_PACKAGE, ERROR_INSUFFICIENT_BUFFER};
+        use windows_sys::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
+        let mut len: u32 = 0;
+        let rc = GetCurrentPackageFullName(&mut len, std::ptr::null_mut());
+        return rc == ERROR_INSUFFICIENT_BUFFER && rc != APPMODEL_ERROR_NO_PACKAGE;
+    }
+    #[allow(unreachable_code)]
+    false
+}
+
 /// Close the overlays. `hex` is the picked colour, or None when cancelled.
 #[tauri::command]
 fn finish_pick(app: AppHandle, hex: Option<String>) {
@@ -153,7 +169,7 @@ pub fn run() {
         .manage(Shots::default())
         .manage(Geometry::default())
         .register_uri_scheme_protocol("shot", |ctx, req| shot_response(ctx.app_handle(), req.uri().path()))
-        .invoke_handler(tauri::generate_handler![start_pick, finish_pick, pick_geometry])
+        .invoke_handler(tauri::generate_handler![start_pick, finish_pick, pick_geometry, is_packaged])
         .setup(|app| {
             let pick = MenuItem::with_id(app, "pick", "Pick color", true, None::<&str>)?;
             let open = MenuItem::with_id(app, "open", "Open HEX Color Picker", true, None::<&str>)?;

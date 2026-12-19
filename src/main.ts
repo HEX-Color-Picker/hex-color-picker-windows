@@ -25,6 +25,7 @@ const hotkeyMsg = $<HTMLElement>('hotkey-msg');
 
 type Tab = 'history' | 'favorites' | 'harmonies' | 'contrast';
 let tab: Tab = 'history';
+const packaged = await invoke<boolean>('is_packaged').catch(() => false);
 
 const FORMAT_LABELS: Record<Format, string> = { hex: 'HEX', rgb: 'RGB', hsl: 'HSL', hsv: 'HSV', oklch: 'OKLCH' };
 
@@ -296,7 +297,13 @@ $('open-settings').addEventListener('click', async () => {
   autoCopy.checked = store.settings.autoCopy;
   copyFormat.value = store.settings.format;
   lowercase.checked = store.settings.lowercase;
-  autostart.checked = await isEnabled().catch(() => false);
+  if (packaged) {
+    // Store (MSIX) installs: Windows manages start-up apps itself.
+    autostart.hidden = true;
+    $('startup-settings').hidden = false;
+  } else {
+    autostart.checked = await isEnabled().catch(() => false);
+  }
   settingsDlg.showModal();
 });
 
@@ -312,6 +319,7 @@ autostart.addEventListener('change', async () => {
     console.error(e);
   }
 });
+$('startup-settings').addEventListener('click', () => void openUrl('ms-settings:startupapps'));
 $('site-link').addEventListener('click', (e) => {
   e.preventDefault();
   void openUrl('https://hex-color-picker.github.io');
